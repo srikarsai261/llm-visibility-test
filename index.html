@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI Tool Visibility Report: SOC 2 & GRC</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f8f7f4;
+    --surface: #f0ede8;
+    --card: #ffffff;
+    --border: #e2ddd7;
+    --text: #1a1714;
+    --muted: #7a7268;
+    --orange: #d95a0a;
+    --orange-dim: rgba(217,90,10,0.08);
+    --blue: #2563eb;
+    --blue-dim: rgba(37,99,235,0.08);
+    --green: #16a34a;
+    --purple: #7c3aed;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace; font-weight: 400; line-height: 1.7; font-size: 16px; }
+
+  /* HEADER */
+  .header {
+    padding: 4rem 3rem 3rem;
+    border-bottom: 1px solid var(--border);
+    position: relative; overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute; top: -100px; right: -100px;
+    width: 400px; height: 400px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(249,115,22,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-label { font-size: 0.8rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--orange); margin-bottom: 1rem; }
+  h1 { font-family: 'Syne', sans-serif; font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 800; line-height: 1.1; margin-bottom: 0.8rem; }
+  h1 span { color: var(--orange); }
+  .header-sub { font-size: 1rem; color: var(--muted); }
+  .meta-pills { display: flex; gap: 0.8rem; margin-top: 1.5rem; flex-wrap: wrap; }
+  .pill { font-size: 0.8rem; letter-spacing: 0.08em; padding: 0.35rem 0.9rem; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .pill.orange { border-color: var(--orange); color: var(--orange); background: var(--orange-dim); }
+
+  /* LAYOUT */
+  .page { max-width: 1300px; margin: 0 auto; padding: 0 2rem 4rem; }
+  .section { margin-top: 3.5rem; }
+  .section-title { font-family: 'Syne', sans-serif; font-size: 1.2rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--orange); margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.8rem; }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .section-sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 2rem; }
+
+  /* GRID */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.2rem; }
+
+  /* CARDS */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.6rem; position: relative; overflow: hidden; }
+  .card.full { grid-column: 1 / -1; }
+  .card.spotlight { border-color: var(--orange); background: linear-gradient(135deg, #fff8f3 0%, #fff3e8 100%); }
+  .card-label { font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-bottom: 1rem; }
+  .card-title { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 600; margin-bottom: 1.2rem; }
+  .chart-wrap { position: relative; }
+
+  /* SPOTLIGHT CARD */
+  .spotlight-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+  .spotlight-name { font-family: 'Syne', sans-serif; font-size: 1.8rem; font-weight: 800; color: var(--orange); }
+  .spotlight-badge { font-size: 0.75rem; letter-spacing: 0.12em; padding: 0.3rem 0.8rem; border-radius: 999px; background: var(--orange-dim); color: var(--orange); border: 1px solid var(--orange); text-transform: uppercase; }
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; text-align: center; }
+  .stat-val { font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 700; }
+  .stat-val.good { color: var(--green); }
+  .stat-val.mid { color: var(--orange); }
+  .stat-val.weak { color: #dc2626; }
+  .stat-label { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 0.3rem; }
+  .insight-list { list-style: none; display: flex; flex-direction: column; gap: 0.7rem; }
+  .insight-list li { font-size: 0.9rem; color: var(--muted); display: flex; gap: 0.7rem; align-items: flex-start; }
+  .insight-list li::before { content: '→'; color: var(--orange); flex-shrink: 0; }
+  .insight-list li b { color: var(--text); }
+
+  /* POSITION BAR */
+  .pos-bar-row { display: flex; flex-direction: column; gap: 0.7rem; }
+  .pos-item { display: flex; align-items: center; gap: 0.8rem; font-size: 0.72rem; }
+  .pos-label { width: 80px; color: var(--muted); flex-shrink: 0; }
+  .pos-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .pos-fill { height: 100%; border-radius: 3px; }
+  .pos-val { width: 35px; text-align: right; color: var(--text); flex-shrink: 0; }
+
+  /* KEY INSIGHTS */
+  .insights-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+  .insight-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.4rem; }
+  .insight-card.highlight { border-color: rgba(249,115,22,0.4); background: var(--orange-dim); }
+  .insight-num { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; color: var(--orange); opacity: 0.5; }
+  .insight-text { font-size: 0.95rem; color: var(--text); margin-top: 0.4rem; line-height: 1.8; }
+  .insight-text b { color: var(--orange); }
+
+  canvas { max-width: 100%; }
+
+  @media (max-width: 768px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .stat-row { grid-template-columns: 1fr; }
+    .insights-grid { grid-template-columns: 1fr; }
+    .header { padding: 2rem 1.5rem; }
+    .page { padding: 0 1rem 3rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="page">
+    <p class="header-label">AI Visibility Intelligence Report</p>
+    <h1>SOC 2 & GRC<br><span>Tool Rankings</span></h1>
+    <p class="header-sub">How ChatGPT, Gemini & Perplexity rank compliance tools — 10 runs per AI, per query</p>
+    <div class="meta-pills">
+      <span class="pill">10 runs × 3 AIs = 30 data points</span>
+      <span class="pill">2 queries: SOC 2 + GRC</span>
+      <span class="pill orange">Sprinto highlighted throughout</span>
+    </div>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- ═══ SOC 2 ═══ -->
+  <div class="section">
+    <div class="section-title">SOC 2 Tools</div>
+    <p class="section-sub">Query: "best soc 2 tools" — measuring mention frequency (max 10/AI) and average list position</p>
+
+    <div class="grid-2" style="margin-bottom:1.2rem">
+      <div class="card full">
+        <p class="card-label">Total Mentions across all 3 AIs (max 30)</p>
+        <p class="card-title">Visibility Score — SOC 2</p>
+        <div class="chart-wrap" style="height:280px">
+          <canvas id="soc2Bar"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:1.2rem">
+      <div class="card">
+        <p class="card-label">Mentions per AI model — top 8 tools</p>
+        <p class="card-title">AI-by-AI Breakdown</p>
+        <div class="chart-wrap" style="height:300px">
+          <canvas id="soc2Grouped"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <p class="card-label">Avg list position (lower = better ranked)</p>
+        <p class="card-title">Where Sprinto Lands on Each AI</p>
+        <div style="margin-top:0.5rem">
+          <div class="pos-bar-row">
+            <!-- SOC2 position comparison -->
+            <p style="font-size:0.65rem;color:var(--muted);margin-bottom:0.8rem;letter-spacing:0.1em;text-transform:uppercase">Vanta (avg pos)</p>
+            <div class="pos-item"><span class="pos-label">ChatGPT</span><div class="pos-track"><div class="pos-fill" style="width:10%;background:var(--blue)"></div></div><span class="pos-val">#1.0</span></div>
+            <div class="pos-item"><span class="pos-label">Gemini</span><div class="pos-track"><div class="pos-fill" style="width:12%;background:var(--blue)"></div></div><span class="pos-val">#1.2</span></div>
+            <div class="pos-item"><span class="pos-label">Perplexity</span><div class="pos-track"><div class="pos-fill" style="width:12%;background:var(--blue)"></div></div><span class="pos-val">#1.2</span></div>
+            <p style="font-size:0.65rem;color:var(--orange);margin:1.2rem 0 0.8rem;letter-spacing:0.1em;text-transform:uppercase">▶ Sprinto (avg pos)</p>
+            <div class="pos-item"><span class="pos-label">ChatGPT</span><div class="pos-track"><div class="pos-fill" style="width:43%;background:var(--orange)"></div></div><span class="pos-val">#4.3</span></div>
+            <div class="pos-item"><span class="pos-label">Gemini</span><div class="pos-track"><div class="pos-fill" style="width:41%;background:var(--orange)"></div></div><span class="pos-val">#4.1</span></div>
+            <div class="pos-item"><span class="pos-label">Perplexity</span><div class="pos-track"><div class="pos-fill" style="width:47%;background:var(--orange)"></div></div><span class="pos-val">#4.7</span></div>
+            <p style="font-size:0.65rem;color:var(--muted);margin:1.2rem 0 0.8rem;letter-spacing:0.1em;text-transform:uppercase">Drata (avg pos)</p>
+            <div class="pos-item"><span class="pos-label">ChatGPT</span><div class="pos-track"><div class="pos-fill" style="width:20%;background:var(--blue)"></div></div><span class="pos-val">#2.0</span></div>
+            <div class="pos-item"><span class="pos-label">Gemini</span><div class="pos-track"><div class="pos-fill" style="width:22%;background:var(--blue)"></div></div><span class="pos-val">#2.2</span></div>
+            <div class="pos-item"><span class="pos-label">Perplexity</span><div class="pos-track"><div class="pos-fill" style="width:22%;background:var(--blue)"></div></div><span class="pos-val">#2.2</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sprinto SOC2 Spotlight -->
+    <div class="card spotlight">
+      <div class="spotlight-header">
+        <div class="spotlight-name">Sprinto</div>
+        <div class="spotlight-badge">SOC 2 Spotlight</div>
+        <div style="margin-left:auto;font-size:0.7rem;color:var(--muted)">Rank #4 overall</div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-box">
+          <div class="stat-val good">10/10</div>
+          <div class="stat-label">ChatGPT Mentions</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val mid">9/10</div>
+          <div class="stat-label">Gemini Mentions</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val weak">6/10</div>
+          <div class="stat-label">Perplexity Mentions</div>
+        </div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-box">
+          <div class="stat-val mid">25/30</div>
+          <div class="stat-label">Total Visibility</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val mid">#4.3</div>
+          <div class="stat-label">Avg Position (ChatGPT)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val mid">83%</div>
+          <div class="stat-label">Overall Mention Rate</div>
+        </div>
+      </div>
+      <ul class="insight-list">
+        <li><b>Strong with ChatGPT</b> — perfect 10/10 mentions, consistently placed at #4. ChatGPT treats it as a top-tier tool.</li>
+        <li><b>Gemini gap</b> — mentioned 9/10 times but skipped once. Avg position 4.1, actually tighter than ChatGPT.</li>
+        <li><b>Perplexity is the weak link</b> — only 6/10 mentions. This is where Sprinto loses ground vs Vanta, Drata, Secureframe (all 10/10 on Perplexity).</li>
+        <li><b>vs Secureframe:</b> Sprinto has 25 total vs Secureframe's 29 — the gap is entirely Perplexity (6 vs 10).</li>
+        <li><b>Opportunity:</b> Sprinto is 4pts behind Secureframe. Closing the Perplexity gap would put it in a 3-way tie for the top tier.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ═══ GRC ═══ -->
+  <div class="section">
+    <div class="section-title">GRC Tools</div>
+    <p class="section-sub">Query: "best grc tools" — far more competitive, 12+ tools with significant visibility</p>
+
+    <div class="grid-2" style="margin-bottom:1.2rem">
+      <div class="card full">
+        <p class="card-label">Total Mentions across all 3 AIs (max 30)</p>
+        <p class="card-title">Visibility Score — GRC</p>
+        <div class="chart-wrap" style="height:320px">
+          <canvas id="grcBar"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:1.2rem">
+      <div class="card">
+        <p class="card-label">Mentions per AI model — top 8 tools</p>
+        <p class="card-title">AI-by-AI Breakdown</p>
+        <div class="chart-wrap" style="height:300px">
+          <canvas id="grcGrouped"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <p class="card-label">Avg position by AI — Sprinto vs top competitors</p>
+        <p class="card-title">Position Comparison — GRC</p>
+        <div style="margin-top:0.5rem">
+          <div class="pos-bar-row">
+            <p style="font-size:0.65rem;color:var(--muted);margin-bottom:0.8rem;letter-spacing:0.1em;text-transform:uppercase">Vanta (avg pos)</p>
+            <div class="pos-item"><span class="pos-label">ChatGPT</span><div class="pos-track"><div class="pos-fill" style="width:44%;background:var(--blue)"></div></div><span class="pos-val">#4.4</span></div>
+            <div class="pos-item"><span class="pos-label">Gemini</span><div class="pos-track"><div class="pos-fill" style="width:54%;background:var(--blue)"></div></div><span class="pos-val">#5.4</span></div>
+            <div class="pos-item"><span class="pos-label">Perplexity</span><div class="pos-track"><div class="pos-fill" style="width:35%;background:var(--blue)"></div></div><span class="pos-val">#3.5</span></div>
+            <p style="font-size:0.65rem;color:var(--orange);margin:1.2rem 0 0.8rem;letter-spacing:0.1em;text-transform:uppercase">▶ Sprinto (avg pos)</p>
+            <div class="pos-item"><span class="pos-label">ChatGPT</span><div class="pos-track"><div class="pos-fill" style="width:54%;background:var(--orange)"></div></div><span class="pos-val">#5.4</span></div>
+            <div class="pos-item"><span class="pos-label">Gemini</span><div class="pos-track"><div class="pos-fill" style="width:60%;background:var(--orange)"></div></div><span class="pos-val">#6.0</span></div>
+            <div class="pos-item"><span class="pos-label">Perplexity</span><div class="pos-track"><div class="pos-fill" style="width:73%;background:var(--orange)"></div></div><span class="pos-val">#7.3</span></div>
+            <p style="font-size:0.65rem;color:var(--muted);margin:1.2rem 0 0.8rem;letter-spacing:0.1em;text-transform:uppercase">MetricStream (avg pos)</p>
+            <div class="pos-item"><span class="pos-label">ChatGPT</span><div class="pos-track"><div class="pos-fill" style="width:53%;background:var(--blue)"></div></div><span class="pos-val">#5.3</span></div>
+            <div class="pos-item"><span class="pos-label">Gemini</span><div class="pos-track"><div class="pos-fill" style="width:23%;background:var(--blue)"></div></div><span class="pos-val">#2.3</span></div>
+            <div class="pos-item"><span class="pos-label">Perplexity</span><div class="pos-track"><div class="pos-fill" style="width:10%;background:var(--blue)"></div></div><span class="pos-val">#1.0</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sprinto GRC Spotlight -->
+    <div class="card spotlight">
+      <div class="spotlight-header">
+        <div class="spotlight-name">Sprinto</div>
+        <div class="spotlight-badge">GRC Spotlight</div>
+        <div style="margin-left:auto;font-size:0.7rem;color:var(--muted)">Rank #8 overall</div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-box">
+          <div class="stat-val mid">8/10</div>
+          <div class="stat-label">ChatGPT Mentions</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val weak">5/10</div>
+          <div class="stat-label">Gemini Mentions</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val weak">4/10</div>
+          <div class="stat-label">Perplexity Mentions</div>
+        </div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-box">
+          <div class="stat-val weak">17/30</div>
+          <div class="stat-label">Total Visibility</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val weak">#5.4–7.3</div>
+          <div class="stat-label">Avg Position Range</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val weak">57%</div>
+          <div class="stat-label">Overall Mention Rate</div>
+        </div>
+      </div>
+      <ul class="insight-list">
+        <li><b>GRC is a harder fight</b> — Sprinto is at 17/30 vs Vanta's 29/30. The GRC space is dominated by enterprise tools (MetricStream, RSA Archer, ServiceNow) where Sprinto isn't the primary association.</li>
+        <li><b>ChatGPT is still the strongest channel</b> — 8/10 mentions and avg position #5.4. Best performing AI for Sprinto in GRC.</li>
+        <li><b>Gemini and Perplexity drop sharply</b> — 5/10 and 4/10 mentions respectively. Both rank Sprinto lower on average (#6.0 and #7.3).</li>
+        <li><b>Sprinto is perceived as SOC 2-first, not GRC-first</b> — its 83% SOC2 visibility vs 57% GRC visibility confirms this positioning gap.</li>
+        <li><b>Opportunity:</b> Drata is at 23/30 in GRC with similar SOC 2 roots — Sprinto has room to close this gap with stronger GRC-specific content and positioning.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ═══ KEY INSIGHTS ═══ -->
+  <div class="section">
+    <div class="section-title">Key Findings</div>
+    <p class="section-sub">What the data tells us about AI-driven brand perception in compliance tooling</p>
+    <div class="insights-grid">
+      <div class="insight-card highlight">
+        <div class="insight-num">01</div>
+        <div class="insight-text"><b>Vanta is the consensus #1</b> — the only tool to score 30/30 in SOC 2 and 29/30 in GRC. It's the default answer across all three AIs for compliance.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num">02</div>
+        <div class="insight-text"><b>Sprinto is strong in SOC 2, weak in GRC</b> — 83% visibility in SOC 2 vs 57% in GRC. It's perceived as a startup SOC 2 tool, not a full GRC platform.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num">03</div>
+        <div class="insight-text"><b>Perplexity is Sprinto's biggest blind spot</b> — In SOC 2, Perplexity only mentions Sprinto 6/10 times. Every competitor in the top 4 scores 9–10/10 on Perplexity.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-num">04</div>
+        <div class="insight-text"><b>The GRC market is bifurcated</b> — enterprise tools (MetricStream, RSA Archer, ServiceNow) vs SMB tools (Vanta, Drata, Sprinto). AI models recommend both tiers simultaneously.</div>
+      </div>
+      <div class="insight-card highlight">
+        <div class="insight-num">05</div>
+        <div class="insight-text"><b>Sprinto's gap to Drata</b> — In GRC, Drata scores 23/30 vs Sprinto's 17/30. Given both started as SOC 2 tools, this 6-point gap represents a concrete competitive target.</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+Chart.defaults.color = '#7a7268';
+Chart.defaults.font.family = 'DM Mono';
+Chart.defaults.font.size = 13;
+
+const ORANGE = '#d95a0a';
+const BLUE = '#2563eb';
+const PURPLE = '#7c3aed';
+const GREEN = '#16a34a';
+const BORDER = '#e2ddd7';
+
+// ── SOC2 TOTAL BAR ──
+new Chart(document.getElementById('soc2Bar'), {
+  type: 'bar',
+  data: {
+    labels: ['Vanta','Drata','Secureframe','Sprinto','Scrut Auto.','Thoropass','AuditBoard','Scytale','Beagle Sec.','Hyperproof'],
+    datasets: [{
+      data: [30,30,29,25,14,13,12,9,7,4],
+      backgroundColor: ['#3b82f6','#3b82f6','#3b82f6',ORANGE,'#3b82f6','#3b82f6','#3b82f6','#3b82f6','#3b82f6','#3b82f6'],
+      borderColor: 'transparent',
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => ` ${ctx.raw}/30 mentions` }
+    }},
+    scales: {
+      x: { max: 30, grid: { color: BORDER }, ticks: { color: '#5a6072' } },
+      y: { grid: { display: false }, ticks: { color: ctx => ctx.tick.label === 'Sprinto' ? ORANGE : '#e8eaf0' } }
+    }
+  }
+});
+
+// ── SOC2 GROUPED ──
+new Chart(document.getElementById('soc2Grouped'), {
+  type: 'bar',
+  data: {
+    labels: ['Vanta','Drata','Secureframe','Sprinto','Scrut','Thoropass','AuditBoard','Scytale'],
+    datasets: [
+      { label: 'ChatGPT', data: [10,10,10,10,3,5,6,3], backgroundColor: '#10b981', borderRadius: 2 },
+      { label: 'Gemini', data: [10,10,9,9,1,7,4,4], backgroundColor: BLUE, borderRadius: 2 },
+      { label: 'Perplexity', data: [10,10,10,6,10,1,2,2], backgroundColor: PURPLE, borderRadius: 2 },
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { position: 'top', labels: { boxWidth: 10, padding: 15, color: '#e8eaf0' } } },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: ctx => ctx.tick.label === 'Sprinto' ? ORANGE : '#8896a5' } },
+      y: { max: 10, grid: { color: BORDER }, ticks: { color: '#5a6072' } }
+    }
+  }
+});
+
+// ── GRC TOTAL BAR ──
+new Chart(document.getElementById('grcBar'), {
+  type: 'bar',
+  data: {
+    labels: ['Vanta','MetricStream','ServiceNow','RSA Archer','LogicGate','AuditBoard','Drata','Sprinto','Hyperproof','IBM OpenPages','Secureframe','ZenGRC'],
+    datasets: [{
+      data: [29,28,28,27,26,25,23,17,12,12,9,9],
+      backgroundColor: ['#3b82f6','#3b82f6','#3b82f6','#3b82f6','#3b82f6','#3b82f6','#3b82f6',ORANGE,'#3b82f6','#3b82f6','#3b82f6','#3b82f6'],
+      borderColor: 'transparent',
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => ` ${ctx.raw}/30 mentions` }
+    }},
+    scales: {
+      x: { max: 30, grid: { color: BORDER }, ticks: { color: '#5a6072' } },
+      y: { grid: { display: false }, ticks: { color: ctx => ctx.tick.label === 'Sprinto' ? ORANGE : '#e8eaf0' } }
+    }
+  }
+});
+
+// ── GRC GROUPED ──
+new Chart(document.getElementById('grcGrouped'), {
+  type: 'bar',
+  data: {
+    labels: ['Vanta','MetricStream','ServiceNow','RSA Archer','LogicGate','AuditBoard','Drata','Sprinto'],
+    datasets: [
+      { label: 'ChatGPT', data: [10,9,8,10,10,10,9,8], backgroundColor: '#10b981', borderRadius: 2 },
+      { label: 'Gemini', data: [9,9,10,7,8,10,5,5], backgroundColor: BLUE, borderRadius: 2 },
+      { label: 'Perplexity', data: [10,10,10,10,8,5,9,4], backgroundColor: PURPLE, borderRadius: 2 },
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { position: 'top', labels: { boxWidth: 10, padding: 15, color: '#e8eaf0' } } },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: ctx => ctx.tick.label === 'Sprinto' ? ORANGE : '#8896a5' } },
+      y: { max: 10, grid: { color: BORDER }, ticks: { color: '#5a6072' } }
+    }
+  }
+});
+</script>
+</body>
+</html>
